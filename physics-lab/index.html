@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معمل الجلفانومتر 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE a product showcase for a school physics curriculum: confident, calm, precise
+   IDEA a studio render of a real lab instrument on an anti-static bench mat, lit like a product shot
+   PICTURE the WebGL scene fills the screen: galvanometer, power supply, rheostat, resistors, glowing current, field lines, exploded view
+   COLOUR one night palette in both themes: graphite stage, magnet red accent, copper glow for current, field blue for B
+   TYPE IBM Plex Sans Arabic for UI, Share Tech Mono for instrument digits
+   LAYOUT laptop: header strip, control panel at the start side, stage with HUD and toolbar; phone: header, stage 64svh, panel below */
+:root{color-scheme:dark;--bg:#0b0c0f;--ink:#f3f4f6;--soft:#a3a9b3;--line:rgba(255,255,255,.1);--glass:rgba(20,22,27,.72);--card:#15171c;--red:#e5383b;--cu:#ff9a3c;--blue:#4ea8ff;--ok:#3ddc97}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px max(1.6vw,16px);border-bottom:1px solid var(--line);background:#0e1014}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand b{display:block;font-size:19px;line-height:1.2}
+.brand span{display:block;font-size:13px;color:var(--soft)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:#171a20;border:1px solid var(--line)}
+.seg button{min-height:40px;padding:4px 16px;border:0;border-radius:10px;background:transparent;color:var(--soft);font-weight:500;cursor:pointer;transition:background .2s,color .2s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#0b0c0f;font-weight:700}
+header .sp{flex:1}
+main{display:grid;grid-template-columns:370px minmax(0,1fr);min-height:0}
+#stage{position:relative;overflow:hidden;background:#0b0c0f;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#ov svg{position:absolute;inset:0;width:100%;height:100%}
+.chip{position:absolute;left:0;top:0;padding:3px 10px;border-radius:999px;background:rgba(14,16,20,.82);border:1px solid var(--line);font-size:13px;white-space:nowrap;backdrop-filter:blur(6px);display:flex;align-items:center;gap:6px}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--cu);flex:none}
+.chip.f{background:rgba(78,168,255,.18);border-color:rgba(78,168,255,.6);color:#cfe6ff}.chip.f i{background:var(--blue)}
+.chip.o{background:rgba(255,138,61,.18);border-color:rgba(255,138,61,.7);color:#ffe2c9}.chip.o i{background:#ff8a3d}
+.hs{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:0;background:#fff;color:#0b0c0f;font:700 13px/30px "IBM Plex Sans Arabic";text-align:center;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.hs::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,255,255,.6);animation:ping 1.8s ease-out infinite}
+.hs[aria-expanded=true]{background:var(--red);color:#fff}
+@keyframes ping{from{transform:scale(.7);opacity:1}to{transform:scale(1.6);opacity:0}}
+#card{position:absolute;left:0;top:0;width:min(300px,70vw);padding:14px 16px;border-radius:16px;background:rgba(16,18,23,.9);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);pointer-events:auto;opacity:0;transform:translateY(6px) scale(.97);transition:opacity .25s,transform .25s;visibility:hidden}
+#card.on{opacity:1;transform:none;visibility:visible}
+#card h4{margin:0 0 4px;font-size:17px}
+#card p{margin:0;color:#d5d9e0;font-size:14px}
+#card .tip{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);color:var(--cu);font-size:13px}
+#hud{position:absolute;top:14px;inset-inline-end:14px;width:250px;padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px)}
+#hud .m{font-size:13px;color:var(--soft)}
+#hud .v{font:400 40px/1.05 "Share Tech Mono",monospace;direction:ltr;text-align:right;white-space:nowrap;margin:2px 0 8px}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:99px;background:var(--ok);transition:width .15s,background .3s}
+#spark{display:block;width:100%;height:38px;margin-top:8px}
+#warn{margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--red);font-size:13px;font-weight:700;display:none}
+#legend{position:absolute;bottom:76px;inset-inline-end:14px;width:290px;padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);font-size:13.5px;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+#legend.on{opacity:1;transform:none}
+#legend div{display:flex;gap:8px;align-items:flex-start;margin:4px 0}
+#legend i{flex:none;width:18px;height:4px;border-radius:2px;margin-top:9px}
+.tools{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;border-radius:16px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);max-width:calc(100% - 24px)}
+.tools button{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:0;border-radius:11px;background:transparent;color:#d9dde3;cursor:pointer;font-size:14px;white-space:nowrap}
+.tools button:hover{background:rgba(255,255,255,.08)}
+.tools button[aria-pressed=true]{background:#f3f4f6;color:#0b0c0f}
+.tools .sep{width:1px;background:var(--line);margin:6px 2px}
+.tools svg{width:18px;height:18px;flex:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#0b0c0f;z-index:4;transition:opacity .6s}
+#load.off{opacity:0;pointer-events:none}
+#load div{text-align:center;color:var(--soft)}
+#load svg{display:block;margin:0 auto 10px}
+#load .n{transform-origin:40px 44px;animation:sw 1.4s ease-in-out infinite alternate}
+@keyframes sw{from{transform:rotate(-38deg)}to{transform:rotate(38deg)}}
+aside{overflow-y:auto;background:#0e1014;border-inline-end:1px solid var(--line);display:flex;flex-direction:column}
+.ptabs{display:flex;gap:4px;padding:10px 12px 0;position:sticky;top:0;background:#0e1014;z-index:2;border-bottom:1px solid var(--line)}
+.ptabs button{flex:1;min-height:42px;border:0;background:transparent;color:var(--soft);font-weight:500;cursor:pointer;border-bottom:2px solid transparent}
+.ptabs button[aria-selected=true]{color:var(--ink);border-color:var(--red);font-weight:700}
+.pane{padding:14px 16px 24px;display:none;gap:14px}
+.pane.on{display:grid}
+.f label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}
+.f label small{color:var(--soft)}
+.f .in{display:grid;grid-template-columns:minmax(0,1fr) 6.6em;gap:10px;align-items:center;margin-top:2px}
+.f input[type=number],.pc input{font:400 16px "Share Tech Mono",monospace;width:100%;padding:6px 8px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#171a20;color:var(--ink);direction:ltr}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,#3a3f48,#5a606b)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;border:4px solid var(--red);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#4a4f58}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:4px solid var(--red)}
+.grp{padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:grid;gap:12px}
+.grp h3{margin:0;font-size:14px;color:var(--soft);font-weight:500}
+.rows{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
+.rows span:nth-child(even){font-family:"Share Tech Mono",monospace;font-size:15px;direction:ltr;white-space:nowrap}
+.note{padding:8px 12px;border-radius:10px;background:rgba(255,154,60,.12);border:1px solid rgba(255,154,60,.4);color:#ffd8b0;font-size:13.5px}
+.btn{min-height:42px;padding:4px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#1b1e24;cursor:pointer;font-weight:500}
+.btn:hover{background:#242830}
+.btn.pri{background:var(--ink);color:#0b0c0f;border-color:var(--ink);font-weight:700}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;min-height:40px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.eq{direction:ltr;text-align:left;font:400 15.5px/1.9 "Share Tech Mono",monospace;overflow-x:auto;white-space:nowrap;padding:6px 10px;border-radius:9px;background:#11131a}
+.eq b{color:var(--cu);font-weight:400}
+.pc{padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:grid;gap:8px}
+.pc .t{font-size:13px;color:var(--cu)}
+.pc p{margin:0}
+.pc .ans{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pc .ans input{width:8.5em}
+.res{font-weight:700;min-height:1.4em;font-size:14px}.res.ok{color:var(--ok)}.res.no{color:var(--red)}
+details summary{cursor:pointer;color:var(--soft);min-height:30px}
+.small{font-size:13px;color:var(--soft)}
+@media(max-width:900px){html,body{height:auto}#app{height:auto}main{grid-template-columns:minmax(0,1fr)}#stage{height:64svh;min-height:420px;order:-1}aside{border:0}#hud{width:200px;top:10px;inset-inline-end:10px;padding:10px 12px}#hud .v{font-size:30px}#legend{display:none}.tools button span{display:none}}
+@media(prefers-reduced-motion:reduce){.hs::after,#load .n{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#e5383b"/><path d="M7 24a10 10 0 0 1 20 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M17 24l6-10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="24" r="2.4" fill="#fff"/></svg>
+    <div><b>معمل الفيزياء ثلاثي الأبعاد</b><span>الجلفانومتر ذو الملف المتحرك وتحويلاته</span></div>
+  </div>
+  <span class="sp"></span>
+  <div class="seg" role="group" aria-label="وضع الجهاز">
+    <button data-m="galv">جلفانومتر</button><button data-m="amm">أميتر</button><button data-m="volt">فولتميتر</button><button data-m="ohm">أوميتر</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="ptabs" role="tablist">
+      <button role="tab" data-p="ctl" aria-selected="true">التحكم</button>
+      <button role="tab" data-p="eqp" aria-selected="false">القوانين</button>
+      <button role="tab" data-p="prb" aria-selected="false">مسائل</button>
+    </div>
+    <div class="pane on" id="ctl"></div>
+    <div class="pane" id="eqp"><div class="grp"><h3>القوانين بالأرقام اللي على الجهاز دلوقتي</h3><div id="eqs" style="display:grid;gap:6px"></div></div><div class="grp"><h3>قراءات تفصيلية</h3><div class="rows" id="rows"></div></div><div id="notes"></div></div>
+    <div class="pane" id="prb"><p class="small" style="margin:0">حمّل المسألة على الجهاز، احسب، واكتب إجابتك. لو صح الجهاز بيتظبط بإجابتك قدّام الفصل. المسائل أمثلة على نمط أسئلة المنهج.</p><div id="probs" style="display:grid;gap:12px"></div></div>
+  </aside>
+  <div id="stage">
+    <div id="ov"><svg id="lines"></svg><div id="tags"></div></div>
+    <div id="card" role="dialog" aria-live="polite"><h4 id="cT"></h4><p id="cB"></p><div class="tip" id="cX"></div></div>
+    <div id="hud" aria-live="polite">
+      <div class="m" id="hM">قراءة الأميتر</div>
+      <div class="v" id="hV">0</div>
+      <div class="bar"><span id="hB"></span></div>
+      <canvas id="spark" width="440" height="76" aria-hidden="true"></canvas>
+      <div id="warn">التيار أكبر من أقصى تيار للملف! الملف معرّض يتحرق</div>
+    </div>
+    <div id="legend">
+      <div><i style="background:#4ea8ff"></i><span><b>B</b> مجال نصف قطري: خطوطه عمودية على سطح الأسطوانة</span></div>
+      <div><i style="background:#ff8a3d"></i><span><b>F = B I L</b> قوتان متساويتان ومتضادتان على ضلعي الملف تكوّنان عزم ازدواج <b>τ = B I A N</b></span></div>
+      <div><i style="background:#ffb25a"></i><span>النقط المنورة: اتجاه التيار الاصطلاحي وسرعتها على قد شدته</span></div>
+    </div>
+    <div class="tools" role="toolbar" aria-label="العرض">
+      <button data-v="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="12" width="7" height="8" rx="1.5"/><rect x="14" y="5" width="7" height="15" rx="1.5"/><path d="M3 21h18"/></svg><span>المعمل</span></button>
+      <button data-v="front"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 15a5 5 0 0 1 10 0M12 15l3-5"/></svg><span>الجهاز</span></button>
+      <button data-v="inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/></svg><span>جوّه</span></button>
+      <button id="tExp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="8" width="6" height="8" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><rect x="16" y="4" width="6" height="16" rx="1"/></svg><span>فكّ الجهاز</span></button>
+      <span class="sep"></span>
+      <button id="tParts" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="3"/><path d="M10 7h11M10 17h11"/><circle cx="7" cy="17" r="3"/></svg><span>الأجزاء</span></button>
+      <button id="tField" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8c6-4 12-4 18 0M3 16c6 4 12 4 18 0M3 12h18"/></svg><span>المجال والقوة</span></button>
+      <button id="tGlass" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M8 9V5h8v4"/></svg><span>الغطا</span></button>
+    </div>
+    <div id="load"><div><svg width="80" height="56" viewBox="0 0 80 56" aria-hidden="true"><path d="M10 46a30 30 0 0 1 60 0" fill="none" stroke="#3a3f48" stroke-width="4" stroke-linecap="round"/><line class="n" x1="40" y1="44" x2="40" y2="14" stroke="#e5383b" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="44" r="4" fill="#f3f4f6"/></svg>بنجهّز المعمل…</div></div>
+  </div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+/* ================= state & physics ================= */
+const S={mode:'amm',Rg:50,Ig:5,Eg:1.5,Rh:200,Rs:0.25,Ea:6,RL:10,Rm:1950,Ev:12,R1:1000,R2:2000,Vb:1.5,Rv:250,Rx:300,short:false};
+const DEF={...S};
+const ohmMax=()=>Math.max(100,Math.ceil(2*S.Vb/(S.Ig/1000)));
+const RH={galv:{k:'Rh',min:0,max:()=>2000},amm:{k:'RL',min:0.5,max:()=>100},ohm:{k:'Rv',min:0,max:ohmMax}};
+const SPEC={
+ common:[{k:'Rg',l:'مقاومة ملف الجلفانومتر Rg',u:'Ω',min:1,max:1000,log:1},{k:'Ig',l:'أقصى تيار للجلفانومتر Ig',u:'mA',min:0.1,max:20,log:1}],
+ galv:[{k:'Eg',l:'جهد المصدر E',u:'V',min:0,max:3},{k:'Rh',l:'مقاومة الريوستات',u:'Ω',min:0,max:2000}],
+ amm:[{k:'Rs',l:'مقاومة المجزئ Rs (توازي)',u:'Ω',min:0.001,max:100,log:1},{k:'Ea',l:'جهد المصدر E',u:'V',min:0,max:24},{k:'RL',l:'مقاومة الريوستات (الحمل)',u:'Ω',min:0.5,max:100}],
+ volt:[{k:'Rm',l:'مضاعف الجهد Rm (توالي)',u:'Ω',min:10,max:1e6,log:1},{k:'Ev',l:'جهد المصدر E',u:'V',min:0,max:60},{k:'R1',l:'المقاومة R1',u:'Ω',min:10,max:1e5,log:1},{k:'R2',l:'المقاومة R2 (بنقيس جهدها)',u:'Ω',min:10,max:1e5,log:1}],
+ ohm:[{k:'Vb',l:'بطارية الأوميتر Vb',u:'V',min:0.5,max:9},{k:'Rv',l:'المقاومة المتغيرة Rv (ضبط الصفر)',u:'Ω',min:0,max:3000},{k:'Rx',l:'المقاومة المجهولة Rx',u:'Ω',min:1,max:1e6,log:1}]
+};
+const sig=(x,n=3)=>{if(!isFinite(x))return '∞';if(x===0)return '0';const v=Number(x.toPrecision(n));return Math.abs(v)>=1e4?v.toFixed(0):String(v)};
+const fA=a=>Math.abs(a)>=1?sig(a)+' A':Math.abs(a)>=1e-3?sig(a*1e3)+' mA':sig(a*1e6)+' µA';
+const fV=v=>Math.abs(v)>=1||v===0?sig(v)+' V':sig(v*1e3)+' mV';
+const fR=r=>!isFinite(r)?'∞ Ω':r>=1e6?sig(r/1e6)+' MΩ':r>=1e3?sig(r/1e3)+' kΩ':sig(r)+' Ω';
+function solve(){
+ const Ig=S.Ig/1000,Rg=S.Rg,o={Ig,Rg};
+ if(S.mode==='galv'){o.I=S.Eg/(Rg+S.Rh);o.f=o.I/Ig;o.src=o.I}
+ if(S.mode==='amm'){o.Imax=Ig*(1+Rg/S.Rs);o.RA=Rg*S.Rs/(Rg+S.Rs);o.I=S.Ea/(S.RL+o.RA);o.Ii=S.Ea/S.RL;o.Igc=o.I*S.Rs/(Rg+S.Rs);o.Is=o.I-o.Igc;o.f=o.Igc/Ig;o.src=o.I}
+ if(S.mode==='volt'){o.Rvm=Rg+S.Rm;o.Vmax=Ig*o.Rvm;o.Rp=S.R2*o.Rvm/(S.R2+o.Rvm);o.It=S.Ev/(S.R1+o.Rp);o.V=o.It*o.Rp;o.Vt=S.Ev*S.R2/(S.R1+S.R2);o.Igc=o.V/o.Rvm;o.f=o.Igc/Ig;o.src=o.It}
+ if(S.mode==='ohm'){o.R0=S.Vb/Ig;o.Rint=Rg+S.Rv;o.rx=S.short?0:S.Rx;o.I=S.Vb/(o.Rint+o.rx);o.f=o.I/Ig;o.read=o.f>0?o.R0*(1/o.f-1):Infinity;o.src=o.I}
+ return o;
+}
+
+/* ================= renderer ================= */
+const stage=$('stage');
+let renderer=null;
+try{if(window.THREE)renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){}
+const ok=!!renderer;
+if(!ok){$('load').querySelector('div').lastChild.textContent=window.THREE?'المتصفح ده مش بيدعم WebGL، جرّب Chrome أو Edge.':'مكتبة الـ 3D ماتحملتش، اتأكد من الإنترنت واعمل تحديث للصفحة.'}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+let scene,camera,controls,composer=null,bloom=null,G,rotor,spring,dialTex,dialBB,plateTex,lcdTex,glassG,fieldG,forceG,shunt,Gp,Gn,parts={};
+const comps={},wires=[],particles=[],chips=[],M={};
+function add(p,geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;p.add(m);return m}
+function ctex(w,h,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return {c,g:c.getContext('2d'),t}}
+function rr(p,x,y,w,h,r){p.moveTo(x+r,y);p.lineTo(x+w-r,y);p.quadraticCurveTo(x+w,y,x+w,y+r);p.lineTo(x+w,y+h-r);p.quadraticCurveTo(x+w,y+h,x+w-r,y+h);p.lineTo(x+r,y+h);p.quadraticCurveTo(x,y+h,x,y+h-r);p.lineTo(x,y+r);p.quadraticCurveTo(x,y,x+r,y);return p}
+const RB=(w,h,d,r=.06)=>THREE.RoundedBoxGeometry?new THREE.RoundedBoxGeometry(w,h,d,3,Math.min(r,w/2-.001,h/2-.001,d/2-.001)):new THREE.BoxGeometry(w,h,d);
+const lathe=(pts,seg=40)=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg);
+const ease=t=>t<.5?4*t*t*t:1-((-2*t+2)**3)/2;
+const back=t=>{const c=1.70158;return 1+(c+1)*(t-1)**3+c*(t-1)**2};
+
+if(ok){
+if(THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+scene=new THREE.Scene();
+{const b=ctex(1024,1024),g=b.g,gr=g.createRadialGradient(512,330,40,512,420,780);gr.addColorStop(0,'#2c313a');gr.addColorStop(.45,'#171a20');gr.addColorStop(1,'#0b0c0f');g.fillStyle=gr;g.fillRect(0,0,1024,1024);scene.background=b.t}
+scene.fog=new THREE.Fog(0x0b0c0f,17,36);
+try{if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture}}catch(e){}
+camera=new THREE.PerspectiveCamera(36,1,0.1,120);camera.position.set(9,11,22);
+controls=new THREE.OrbitControls(camera,renderer.domElement);controls.target.set(.3,1.1,1.2);controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=1.8;controls.maxDistance=22;controls.maxPolarAngle=1.5;controls.rotateSpeed=.7;
+scene.add(new THREE.HemisphereLight(0xc9dcff,0x101012,.32));
+const key=new THREE.SpotLight(0xfff1e2,2.1,0,.62,.75,1);key.position.set(6,12,9);key.target.position.set(0,1,1);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0003;key.shadow.normalBias=.02;key.shadow.camera.near=4;key.shadow.camera.far=30;scene.add(key,key.target);
+const rim=new THREE.DirectionalLight(0x8fb6ff,1.0);rim.position.set(-7,6,-7);scene.add(rim);
+const fill=new THREE.DirectionalLight(0xffffff,.32);fill.position.set(-5,3,8);scene.add(fill);
+
+/* textures */
+const knurl=ctex(256,32,false);for(let x=0;x<256;x+=6){knurl.g.fillStyle='#fff';knurl.g.fillRect(x,0,3,32);knurl.g.fillStyle='#000';knurl.g.fillRect(x+3,0,3,32)}knurl.t.wrapS=knurl.t.wrapT=THREE.RepeatWrapping;knurl.t.repeat.set(4,1);
+const brushed=ctex(512,512);{const g=brushed.g;g.fillStyle='#b9bec6';g.fillRect(0,0,512,512);let s=3;const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<1400;i++){g.fillStyle=`rgba(${r()>.5?255:60},${r()>.5?255:60},${r()>.5?255:70},${.04+r()*.06})`;g.fillRect(0,r()*512,512,1)}}
+const dash=ctex(128,8,false);dash.g.fillStyle='#000';dash.g.fillRect(0,0,128,8);const dg=dash.g.createLinearGradient(0,0,64,0);dg.addColorStop(0,'rgba(255,255,255,0)');dg.addColorStop(.7,'#fff');dg.addColorStop(1,'rgba(255,255,255,0)');dash.g.fillStyle=dg;dash.g.fillRect(0,0,64,8);dash.t.wrapS=dash.t.wrapT=THREE.RepeatWrapping;
+
+Object.assign(M,{
+ bake:new THREE.MeshPhysicalMaterial({color:0x121316,roughness:.36,clearcoat:.7,clearcoatRoughness:.22,envMapIntensity:.55}),
+ chrome:new THREE.MeshStandardMaterial({color:0xe3e6ea,metalness:1,roughness:.16}),
+ interior:new THREE.MeshStandardMaterial({color:0xe9e3d3,roughness:.92,envMapIntensity:.4}),
+ brass:new THREE.MeshStandardMaterial({color:0xd8a945,metalness:1,roughness:.28}),
+ knurl:new THREE.MeshStandardMaterial({color:0xd8a945,metalness:1,roughness:.32,bumpMap:knurl.t,bumpScale:.025}),
+ copper:new THREE.MeshStandardMaterial({color:0xc8692c,metalness:1,roughness:.26,emissive:0x000000}),
+ alu:new THREE.MeshStandardMaterial({color:0xc8ccd2,metalness:1,roughness:.34}),
+ bronze:new THREE.MeshStandardMaterial({color:0xcf9b4f,metalness:1,roughness:.22}),
+ iron:new THREE.MeshStandardMaterial({color:0x70757c,metalness:.9,roughness:.42}),
+ magnet:new THREE.MeshPhysicalMaterial({color:0xb3121b,roughness:.34,clearcoat:.8,clearcoatRoughness:.15,envMapIntensity:.6}),
+ pole:new THREE.MeshStandardMaterial({color:0xa9adb3,metalness:1,roughness:.3}),
+ capR:new THREE.MeshPhysicalMaterial({color:0xc81d1d,roughness:.28,clearcoat:.9,envMapIntensity:.6}),
+ capK:new THREE.MeshPhysicalMaterial({color:0x17181a,roughness:.3,clearcoat:.9,envMapIntensity:.6}),
+ rubber:new THREE.MeshStandardMaterial({color:0x0d0d0e,roughness:.95}),
+ needle:new THREE.MeshStandardMaterial({color:0xe11d1d,roughness:.35,emissive:0x2a0000}),
+ jewel:new THREE.MeshPhysicalMaterial({color:0xd0103a,roughness:.04,clearcoat:1}),
+ glass:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.02,metalness:0,transparent:true,opacity:.1,clearcoat:1,envMapIntensity:1.6,depthWrite:false}),
+ ceramic:new THREE.MeshPhysicalMaterial({color:0xf1ede3,roughness:.26,clearcoat:.6}),
+ paint:new THREE.MeshPhysicalMaterial({color:0x2f6b5a,roughness:.5,clearcoat:.35,envMapIntensity:.5}),
+ psu:new THREE.MeshPhysicalMaterial({color:0x26292e,roughness:.42,clearcoat:.4,envMapIntensity:.5}),
+ face:new THREE.MeshStandardMaterial({map:brushed.t,metalness:.85,roughness:.38}),
+ wood:new THREE.MeshPhysicalMaterial({color:0x6b4426,roughness:.55,clearcoat:.4}),
+ mang:new THREE.MeshStandardMaterial({color:0xc2baa8,metalness:1,roughness:.25}),
+ wR:new THREE.MeshPhysicalMaterial({color:0xd0261f,roughness:.38,clearcoat:.6,envMapIntensity:.5}),
+ wK:new THREE.MeshPhysicalMaterial({color:0x1a1b1d,roughness:.38,clearcoat:.6,envMapIntensity:.5}),
+ wB:new THREE.MeshPhysicalMaterial({color:0x2563d6,roughness:.38,clearcoat:.6,envMapIntensity:.5}),
+ spark:new THREE.MeshBasicMaterial({color:0xffb25a,toneMapped:false}),
+ field:new THREE.MeshBasicMaterial({color:0x4ea8ff,map:dash.t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),
+ fieldS:new THREE.MeshBasicMaterial({color:0x4ea8ff,toneMapped:false}),
+ force:new THREE.MeshBasicMaterial({color:0xff8a3d,toneMapped:false}),
+ led:new THREE.MeshBasicMaterial({color:0x3dff8a,toneMapped:false})
+});
+
+/* floor + anti-static mat */
+add(scene,new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x0d0f12,roughness:.9}),0,-.031,0,-Math.PI/2).castShadow=false;
+{const m=ctex(2048,1240),g=m.g;g.fillStyle='#1c2830';g.fillRect(0,0,2048,1240);g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=2;for(let x=0;x<2048;x+=64){g.beginPath();g.moveTo(x,0);g.lineTo(x,1240);g.stroke()}for(let y=0;y<1240;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(2048,y);g.stroke()}
+ g.fillStyle='rgba(255,255,255,.28)';for(let x=40;x<2010;x+=16){const L=(x-40)%160===0?28:(x-40)%80===0?18:10;g.fillRect(x,1240-40-L,2,L)}
+ g.font='500 26px "IBM Plex Sans Arabic"';g.fillStyle='rgba(255,255,255,.32)';g.textAlign='left';g.fillText('ESD  ·  10⁶–10⁹ Ω',48,58);
+ const mat=add(scene,RB(12.6,.03,7.6,.02),new THREE.MeshStandardMaterial({map:m.t,roughness:.85}),.2,-.015,1.3);mat.castShadow=false}
+
+/* ================= the galvanometer ================= */
+G=new THREE.Group();G.position.y=.08;scene.add(G);
+const frameG=new THREE.Group();G.add(frameG);
+[[-1.45,-.5],[1.45,-.5],[-1.45,.5],[1.45,.5]].forEach(([x,z])=>add(frameG,new THREE.CylinderGeometry(.12,.15,.08,24),M.rubber,x,-.04,z));
+{const sh=rr(new THREE.Shape(),-1.7,0,3.4,3.0,.24);sh.holes.push(rr(new THREE.Path(),-1.5,.3,3.0,2.45,.12));
+ const geo=new THREE.ExtrudeGeometry(sh,{depth:1.4,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:5,curveSegments:16});geo.translate(0,0,-.7);add(frameG,geo,M.bake);
+ const bz=rr(new THREE.Shape(),-1.56,.24,3.12,2.57,.16);bz.holes.push(rr(new THREE.Path(),-1.5,.3,3.0,2.45,.12));const bg=new THREE.ExtrudeGeometry(bz,{depth:.03,bevelEnabled:true,bevelThickness:.01,bevelSize:.01,bevelSegments:2,curveSegments:16});bg.translate(0,0,.73);add(frameG,bg,M.chrome)}
+add(frameG,new THREE.BoxGeometry(3.0,2.45,.04),M.interior,0,1.525,-.66);
+add(frameG,RB(2.6,.06,.7,.02),M.iron,0,.33,-.3);
+plateTex=ctex(1024,104);add(frameG,new THREE.PlaneGeometry(1.8,.183),new THREE.MeshStandardMaterial({map:plateTex.t,metalness:.7,roughness:.35}),-.3,.15,.76);
+add(frameG,new THREE.CylinderGeometry(.085,.085,.04,32),M.chrome,1.25,.15,.76,Math.PI/2);add(frameG,new THREE.BoxGeometry(.13,.022,.012),M.capK,1.25,.15,.785);
+
+const magG=new THREE.Group();G.add(magG);
+{const a=55*Math.PI/180,m=new THREE.Shape();
+ m.moveTo(-1.15,1.45);m.lineTo(-1.15,.62);m.quadraticCurveTo(-1.15,.36,-.88,.36);m.lineTo(.88,.36);m.quadraticCurveTo(1.15,.36,1.15,.62);m.lineTo(1.15,1.45);m.lineTo(.241,1.45);
+ m.absarc(0,1.05,.42,a,-a,true);m.lineTo(.55,.64);m.lineTo(.8,.64);m.lineTo(.8,.56);m.lineTo(-.8,.56);m.lineTo(-.8,.64);m.lineTo(-.55,.64);m.lineTo(-.241,1.05-.344);
+ m.absarc(0,1.05,.42,Math.PI+a,Math.PI-a,true);m.lineTo(-.241,1.45);m.lineTo(-1.15,1.45);
+ const geo=new THREE.ExtrudeGeometry(m,{depth:.5,bevelEnabled:true,bevelThickness:.025,bevelSize:.025,bevelSegments:3,curveSegments:32});geo.translate(0,0,-.55);add(magG,geo,M.magnet);
+ [['N',-.97],['S',.97]].forEach(([s,x])=>{const t=ctex(128,128);t.g.fillStyle='#fff';t.g.font='700 96px "IBM Plex Sans Arabic",sans-serif';t.g.textAlign='center';t.g.textBaseline='middle';t.g.fillText(s,64,68);add(magG,new THREE.PlaneGeometry(.26,.26),new THREE.MeshBasicMaterial({map:t.t,transparent:true}),x,1.2,-.02).castShadow=false})}
+add(magG,new THREE.CylinderGeometry(.3,.3,.5,64),M.iron,0,1.05,-.25,Math.PI/2);
+add(magG,new THREE.CylinderGeometry(.27,.27,.012,64),M.pole,0,1.05,.003,Math.PI/2);
+add(magG,new THREE.BoxGeometry(.1,.16,.3),M.iron,0,.68,-.25);
+
+/* rotor: coil on aluminium former + pointer */
+rotor=new THREE.Group();rotor.position.set(0,1.05,0);G.add(rotor);
+function rectPath(hx,z0,z1,r,y){const p=new THREE.CurvePath(),P=(x,z)=>V(x,y,z);
+ p.add(new THREE.LineCurve3(P(-hx+r,z1),P(hx-r,z1)));p.add(new THREE.QuadraticBezierCurve3(P(hx-r,z1),P(hx,z1),P(hx,z1-r)));
+ p.add(new THREE.LineCurve3(P(hx,z1-r),P(hx,z0+r)));p.add(new THREE.QuadraticBezierCurve3(P(hx,z0+r),P(hx,z0),P(hx-r,z0)));
+ p.add(new THREE.LineCurve3(P(hx-r,z0),P(-hx+r,z0)));p.add(new THREE.QuadraticBezierCurve3(P(-hx+r,z0),P(-hx,z0),P(-hx,z0+r)));
+ p.add(new THREE.LineCurve3(P(-hx,z0+r),P(-hx,z1-r)));p.add(new THREE.QuadraticBezierCurve3(P(-hx,z1-r),P(-hx,z1),P(-hx+r,z1)));return p}
+[-1,1].forEach(s=>add(rotor,new THREE.BoxGeometry(.012,.25,.64),M.alu,s*.343,0,-.25));
+for(let k=0;k<8;k++){const y=-.098+k*.028;add(rotor,new THREE.TubeGeometry(rectPath(.362+(k%2)*.006,-.56,.06,.05,y),160,.0145,8,true),M.copper)}
+add(rotor,new THREE.CylinderGeometry(.016,.016,.22,12),M.chrome,0,0,.16,Math.PI/2);
+add(rotor,new THREE.CylinderGeometry(.016,.016,.1,12),M.chrome,0,0,-.61,Math.PI/2);
+add(rotor,new THREE.CylinderGeometry(.04,.04,.05,24),M.brass,0,0,.21,Math.PI/2);
+add(rotor,new THREE.CylinderGeometry(.008,.013,1.36,10),M.needle,0,.73,.21);
+add(rotor,new THREE.BoxGeometry(.006,.26,.002),M.capK,0,1.5,.21);
+add(rotor,new THREE.CylinderGeometry(.009,.009,.3,8),M.needle,0,-.15,.21);
+add(rotor,new THREE.CylinderGeometry(.045,.045,.06,20),M.brass,0,-.3,.21,Math.PI/2);
+add(rotor,new THREE.BoxGeometry(.24,.012,.012),M.brass,0,-.2,.21);
+[-1,1].forEach(s=>add(rotor,new THREE.CylinderGeometry(.018,.018,.03,12),M.brass,s*.12,-.2,.21,Math.PI/2));
+/* hairspring */
+const springG=new THREE.Group();springG.position.set(0,1.05,.13);G.add(springG);
+function springGeo(a){const pts=[],T=4.5;for(let i=0;i<=240;i++){const t=i/240,ang=Math.PI/2+T*2*Math.PI*t+a*(1-t),r=.04+.13*t;pts.push(V(r*Math.cos(ang),r*Math.sin(ang),0))}return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),280,.005,6,false)}
+spring=add(springG,springGeo(0),M.bronze);
+add(springG,RB(.09,.06,.04,.01),M.brass,0,-.19,0);
+/* bridge + jewel */
+const bridgeG=new THREE.Group();G.add(bridgeG);
+add(bridgeG,RB(1.5,.07,.04,.015),M.brass,0,1.05,.3);
+[-.7,.7].forEach(x=>add(bridgeG,new THREE.CylinderGeometry(.03,.03,.34,16),M.brass,x,1.05,.13,Math.PI/2));
+add(bridgeG,new THREE.CylinderGeometry(.03,.03,.03,20),M.jewel,0,1.05,.33,Math.PI/2);
+/* dial */
+const dialG=new THREE.Group();G.add(dialG);
+{const a=44*Math.PI/180,sh=new THREE.Shape();sh.absarc(0,1.05,1.66,Math.PI/2+a,Math.PI/2-a,true);sh.absarc(0,1.05,1.18,Math.PI/2-a,Math.PI/2+a,false);
+ const geo=new THREE.ShapeGeometry(sh,72);geo.computeBoundingBox();dialBB=geo.boundingBox;const p=geo.attributes.position,uv=geo.attributes.uv,w=dialBB.max.x-dialBB.min.x,h=dialBB.max.y-dialBB.min.y;
+ for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-dialBB.min.x)/w,(p.getY(i)-dialBB.min.y)/h);
+ dialTex=ctex(2048,Math.round(2048*h/w));add(dialG,geo,new THREE.MeshStandardMaterial({map:dialTex.t,roughness:.7,envMapIntensity:.35}),0,0,.17);
+ [-1,1].forEach(s=>{const th=s*42.6*Math.PI/180;add(dialG,new THREE.CylinderGeometry(.017,.017,.08,12),M.capK,1.56*Math.sin(th),1.05+1.56*Math.cos(th),.2,Math.PI/2)})}
+glassG=new THREE.Group();G.add(glassG);
+{const gl=add(glassG,new THREE.PlaneGeometry(3.0,2.45),M.glass,0,1.525,.66);gl.castShadow=gl.receiveShadow=false}
+/* binding posts (lathe turned) */
+const flangeGeo=lathe([[0,0],[.15,0],[.155,.02],[.15,.045],[.11,.06],[.05,.065],[.04,.07]]),capGeo=lathe([[0,0],[.115,0],[.13,.02],[.13,.14],[.12,.175],[.09,.205],[.04,.218],[0,.22]],48);
+function post(p,x,y,z,cap,s=1){const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);p.add(g);
+ add(g,flangeGeo,M.brass);add(g,new THREE.CylinderGeometry(.034,.034,.34,14),M.brass,0,.2,0);add(g,new THREE.CylinderGeometry(.12,.12,.09,40),M.knurl,0,.12,0);
+ add(g,capGeo,cap,0,.2,0);add(g,new THREE.CylinderGeometry(.03,.03,.01,16),M.rubber,0,.421,0);return g}
+Gp=post(frameG,1.0,3.04,.1,M.capR);Gn=post(frameG,-1.0,3.04,.1,M.capK);
+/* shunt */
+shunt=new THREE.Group();G.add(shunt);
+[-1,1].forEach(s=>{add(shunt,RB(.28,.09,.36,.02),M.brass,s*1.0,3.21,.1);[-.1,.1].forEach(z=>add(shunt,new THREE.CylinderGeometry(.03,.03,.02,16),M.chrome,s*1.0+(s>0?-.08:.08),3.26,.1+z))});
+shunt.strips=new THREE.Group();shunt.add(shunt.strips);
+/* field lines (flowing) + force arrows */
+fieldG=new THREE.Group();G.add(fieldG);fieldG.visible=false;
+for(let k=-3;k<=3;k++){const ph=k*.16,c=Math.cos(ph),s=Math.sin(ph),Y=1.05;
+ const pts=[V(-.6*c,Y+.6*s,.08),V(-.42*c,Y+.42*s,.08),V(-.3*c,Y+.3*s,.08),V(0,Y+.3*s*.8,.08),V(.3*c,Y+.3*s,.08),V(.42*c,Y+.42*s,.08),V(.6*c,Y+.6*s,.08)];
+ const cur=new THREE.CatmullRomCurve3(pts);const m=add(fieldG,new THREE.TubeGeometry(cur,64,.012,8,false),M.field);m.castShadow=m.receiveShadow=false;
+ [.2,.8].forEach(u=>{const p=cur.getPointAt(u),t=cur.getTangentAt(u),cn=add(fieldG,new THREE.ConeGeometry(.03,.07,14),M.fieldS);cn.position.copy(p);cn.quaternion.setFromUnitVectors(V(0,1,0),t);cn.castShadow=false})}
+forceG=new THREE.Group();rotor.add(forceG);forceG.visible=false;
+[-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*.36,0,.12);forceG.add(a);const sh=add(a,new THREE.CylinderGeometry(.014,.014,1,10),M.force);const hd=add(a,new THREE.ConeGeometry(.045,.1,16),M.force);sh.castShadow=hd.castShadow=false;a.userData={sh,hd,dir:s<0?1:-1}});
+parts={frameG,magG,rotor,springG,bridgeG,dialG,glassG};
+Object.values(parts).forEach(g=>g.userData.base=g.position.clone());
+
+/* ================= lab equipment ================= */
+function term(g){g.updateMatrixWorld(true);const q=new THREE.Quaternion();g.getWorldQuaternion(q);return {p:g.localToWorld(V(0,.42,0)),n:V(0,1,0).applyQuaternion(q).normalize()}}
+{const g=new THREE.Group();g.position.set(-3.95,0,1.25);g.rotation.y=.5;scene.add(g);
+ add(g,RB(2.1,1.25,1.45,.08),M.psu,0,.625,0);
+ [[-.85,-.55],[.85,-.55],[-.85,.55],[.85,.55]].forEach(([x,z])=>add(g,new THREE.CylinderGeometry(.08,.1,.06,16),M.rubber,x,.0,z));
+ add(g,RB(1.96,1.1,.02,.03),M.face,0,.625,.72);
+ lcdTex=ctex(1024,300);const lcd=add(g,new THREE.PlaneGeometry(1.5,.44),new THREE.MeshBasicMaterial({map:lcdTex.t,toneMapped:false}),0,.93,.738);lcd.castShadow=false;
+ add(g,RB(1.56,.5,.02,.02),M.capK,0,.93,.723);
+ const knob=new THREE.Group();knob.position.set(-.55,.38,.73);g.add(knob);add(knob,new THREE.CylinderGeometry(.16,.17,.14,48),new THREE.MeshStandardMaterial({color:0x1a1b1e,roughness:.45,bumpMap:knurl.t,bumpScale:.02}),0,.07,0);add(knob,new THREE.CylinderGeometry(.12,.12,.02,40),M.alu,0,.15,0);add(knob,new THREE.BoxGeometry(.02,.022,.1),M.needle,0,.16,.06);knob.rotation.x=Math.PI/2;
+ const led=add(g,new THREE.SphereGeometry(.03,16,12),M.led,-.15,.38,.74);led.castShadow=false;
+ const pp=post(g,.3,.38,.72,M.capR,.8),pn=post(g,.68,.38,.72,M.capK,.8);pp.rotation.x=pn.rotation.x=Math.PI/2;
+ const lab=ctex(512,120);lab.g.fillStyle='#2b2e33';lab.g.font='500 40px "IBM Plex Sans Arabic"';lab.g.textAlign='center';lab.g.fillText('الجهد',100,70);lab.g.fillText('+',300,70);lab.g.fillText('−',452,70);add(g,new THREE.PlaneGeometry(1.4,.33),new THREE.MeshBasicMaterial({map:lab.t,transparent:true}),.0,.13,.733).castShadow=false;
+ comps.psu={g,knob,t:{p:pp,n:pn}}}
+{const g=new THREE.Group();g.position.set(-3.5,0,1.7);g.rotation.y=.35;scene.add(g);
+ add(g,RB(1.45,.12,.55,.03),M.capK,0,.06,0);
+ [-.5,.5].forEach(x=>add(g,RB(.08,.42,.42,.02),M.capK,x,.27,0));
+ const lab=ctex(1024,256);add(g,new THREE.CylinderGeometry(.2,.2,.92,48),new THREE.MeshPhysicalMaterial({map:lab.t,roughness:.3,clearcoat:.7}),0,.34,0,0,0,Math.PI/2);
+ add(g,new THREE.CylinderGeometry(.07,.07,.04,24),M.chrome,.48,.34,0,0,0,Math.PI/2);add(g,new THREE.CylinderGeometry(.2,.2,.02,48),M.chrome,-.47,.34,0,0,0,Math.PI/2);
+ const pp=post(g,.62,.12,0,M.capR,.6),pn=post(g,-.62,.12,0,M.capK,.6);
+ comps.cell={g,lab,t:{p:pp,n:pn}}}
+{const g=new THREE.Group();g.position.set(3.75,0,1.5);g.rotation.y=-1.3;scene.add(g);
+ [-1.35,1.35].forEach(x=>{add(g,RB(.22,.95,.66,.04),M.paint,x,.475,0);add(g,new THREE.CylinderGeometry(.27,.27,.05,40),M.brass,x*.93,.55,0,0,0,Math.PI/2)});
+ const wt=ctex(64,1024);wt.g.fillStyle='#8f5226';wt.g.fillRect(0,0,64,1024);for(let i=0;i<200;i++){wt.g.fillStyle=i%2?'#d58a4f':'#a3612f';wt.g.fillRect(0,i*5.12,64,3)}
+ const wb=ctex(16,1024,false);for(let i=0;i<200;i++){wb.g.fillStyle='#fff';wb.g.fillRect(0,i*5.12,16,3);wb.g.fillStyle='#000';wb.g.fillRect(0,i*5.12+3,16,2.12)}
+ add(g,new THREE.CylinderGeometry(.25,.25,2.4,64),new THREE.MeshStandardMaterial({map:wt.t,bumpMap:wb.t,bumpScale:.012,metalness:.8,roughness:.32}),0,.55,0,0,0,Math.PI/2);
+ add(g,RB(2.74,.07,.07,.01),M.brass,0,1.0,0);
+ const sl=new THREE.Group();g.add(sl);
+ add(sl,RB(.28,.18,.26,.04),M.capK,0,1.0,0);add(sl,RB(.05,.22,.12,.01),M.bronze,0,.86,0);
+ const sp=post(sl,0,1.09,0,M.capK,.7);
+ const pa=post(g,-1.35,.95,0,M.capK,.75);
+ comps.rheo={g,sl,t:{a:pa,s:sp}}}
+function resistor(x,z,ry){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+ add(g,RB(1.55,.09,.52,.03),M.wood,0,.045,0);
+ const bt=ctex(64,512);const body=add(g,new THREE.CylinderGeometry(.15,.15,.78,48),new THREE.MeshPhysicalMaterial({map:bt.t,roughness:.32,clearcoat:.7}),0,.42,0,0,0,Math.PI/2);
+ [-1,1].forEach(s=>{add(g,new THREE.CylinderGeometry(.155,.155,.04,40),M.chrome,s*.4,.42,0,0,0,Math.PI/2);add(g,new THREE.CylinderGeometry(.014,.014,.2,8),M.chrome,s*.5,.42,0,0,0,Math.PI/2);add(g,new THREE.CylinderGeometry(.014,.014,.2,8),M.chrome,s*.6,.33,0)});
+ const link=add(g,RB(1.24,.03,.05,.01),M.copper,0,.25,0);link.visible=false;
+ const pa=post(g,-.6,.09,0,M.capK,.55),pb=post(g,.6,.09,0,M.capK,.55);
+ return {g,bt,body,link,t:{a:pa,b:pb}}}
+comps.r1=resistor(-2.3,3.0,.3);comps.r2=resistor(2.3,3.0,-.3);comps.mult=resistor(3.7,.7,-1.3);comps.rx=resistor(-1.9,3.1,.35);
+Object.values(comps).forEach(c=>{c.sc=1;c.on=false});
+const glow=ctex(64,64,false);{const g=glow.g,gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.22,'rgba(255,210,140,.75)');gr.addColorStop(1,'rgba(255,140,40,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
+ const halo=new THREE.SpriteMaterial({map:glow.t,color:0xffa24a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,toneMapped:false});
+ for(let i=0;i<300;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.024,12,8),M.spark);const h=new THREE.Sprite(halo);h.scale.setScalar(.17);m.add(h);m.visible=false;scene.add(m);particles.push(m)}
+
+/* glow halos stand in for bloom: cheap and identical on every GPU */
+}
+
+/* ================= live textures ================= */
+const BAND=['#111','#7a4a1e','#d0201a','#f07a12','#f2d21a','#1f9a3a','#1f4fd0','#7a3fc0','#8a8a8a','#f6f6f6'];
+function bands(r,v){const g=r.bt.g;g.fillStyle='#dcc8a0';g.fillRect(0,0,64,512);let e=Math.floor(Math.log10(v))-1,d=Math.round(v/10**e);if(d>=100){d=Math.round(d/10);e++}
+ const cols=[BAND[Math.floor(d/10)],BAND[d%10],e>=0?BAND[Math.min(e,9)]:(e===-1?'#c9a227':'#c0c0c0'),'#c9a227'];[70,140,210,390].forEach((y,i)=>{g.fillStyle=cols[i];g.fillRect(0,y,64,46)});r.bt.t.needsUpdate=true}
+let keys={};
+function once(k,v,fn){if(keys[k]===v)return;keys[k]=v;fn()}
+const kfmt=r=>r>=1e6?sig(r/1e6,2)+'M':r>=1e3?sig(r/1e3,2)+'k':sig(r,2);
+function dialScale(o){
+ if(S.mode==='ohm'){const big=[0,.1,.2,1/3,.5,2/3,.8,1],minor=[.05,.15,.25,.4,.6,.7,.9,.95];return {unit:'Ω',labs:big.map(f=>[f,f===0?'∞':kfmt(o.R0*(1/f-1))]),ticks:big.concat(minor),major:big,max:''}}
+ let max,unit;if(S.mode==='galv'){max=S.Ig;unit='mA'}
+ if(S.mode==='amm'){max=o.Imax;unit='A';if(max<1){max*=1e3;unit='mA'}}
+ if(S.mode==='volt'){max=o.Vmax;unit='V';if(max<1){max*=1e3;unit='mV'}}
+ const ticks=[];for(let i=0;i<=50;i++)ticks.push(i/50);return {unit,labs:[0,.2,.4,.6,.8,1].map(f=>[f,sig(max*f,3)]),ticks,major:[0,.2,.4,.6,.8,1],mid:true,max:sig(max,3)};
+}
+function drawDial(o){
+ const sc=dialScale(o);once('dial',S.mode+sc.unit+sc.labs.map(l=>l[1]).join(),()=>{
+ const {g,c}=dialTex,W=c.width,H=c.height,bb=dialBB,px=W/(bb.max.x-bb.min.x);
+ const X=x=>(x-bb.min.x)*px,Y=y=>(bb.max.y-y)*px,cx=X(0),cy=Y(1.05),ang=f=>(-40+80*f)*Math.PI/180,P=(f,r)=>[cx+r*px*Math.sin(ang(f)),cy-r*px*Math.cos(ang(f))];
+ const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#fdfbf4');gr.addColorStop(1,'#efe9d8');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ const mg=g.createLinearGradient(0,cy-1.48*px,0,cy-1.41*px);mg.addColorStop(0,'#f7f9fb');mg.addColorStop(.45,'#8e97a1');mg.addColorStop(.55,'#c4cad1');mg.addColorStop(1,'#eef1f4');
+ g.strokeStyle=mg;g.lineWidth=.055*px;g.beginPath();g.arc(cx,cy,1.445*px,-Math.PI/2-.74,-Math.PI/2+.74);g.stroke();
+ g.strokeStyle='#18181b';g.lineWidth=.007*px;g.beginPath();g.arc(cx,cy,1.5*px,-Math.PI/2-.705,-Math.PI/2+.705);g.stroke();
+ if(S.mode!=='ohm'){g.strokeStyle='#d62828';g.lineWidth=.02*px;g.beginPath();g.arc(cx,cy,1.635*px,-Math.PI/2+.56,-Math.PI/2+.705);g.stroke()}
+ sc.ticks.forEach((f,i)=>{const maj=sc.major.some(m=>Math.abs(m-f)<1e-6),mid=sc.mid&&i%5===0;const L=maj?.14:mid?.095:.055;g.strokeStyle='#18181b';g.lineWidth=(maj?.011:.006)*px;const[a,b]=P(f,1.5),[c2,d]=P(f,1.5+L);g.beginPath();g.moveTo(a,b);g.lineTo(c2,d);g.stroke()});
+ g.fillStyle='#141416';g.textAlign='center';g.textBaseline='middle';g.font=`500 ${Math.round(.1*px)}px "IBM Plex Sans Arabic", sans-serif`;
+ sc.labs.forEach(([f,s])=>{const[x,y]=P(f,1.33);g.fillText(s,x,y)});
+ g.font=`700 ${Math.round(.105*px)}px "IBM Plex Sans Arabic", sans-serif`;g.fillStyle='#c81d1d';g.fillText(sc.unit,cx,cy-1.235*px);
+ g.font=`500 ${Math.round(.042*px)}px "IBM Plex Sans Arabic", sans-serif`;g.fillStyle='#55565c';
+ const [lx,ly]=P(-.03,1.24),[rx,ry]=P(1.03,1.24);g.fillText('1.5',lx+.05*px,ly);
+ g.save();g.translate(rx-.05*px,ry);g.strokeStyle='#55565c';g.lineWidth=.006*px;const u=.028*px;g.beginPath();g.moveTo(-u,u*.6);g.lineTo(-u,-u*.4);g.arc(0,-u*.4,u,Math.PI,0);g.lineTo(u,u*.6);g.stroke();g.restore();
+ dialTex.t.needsUpdate=true;
+ const pg=plateTex.g,pw=1024,ph=104,p2=pg.createLinearGradient(0,0,0,ph);p2.addColorStop(0,'#dfe3e8');p2.addColorStop(.5,'#b8bec6');p2.addColorStop(1,'#d7dbe1');pg.fillStyle=p2;pg.fillRect(0,0,pw,ph);
+ pg.fillStyle='#202226';pg.font='700 48px "IBM Plex Sans Arabic", sans-serif';pg.textAlign='center';pg.textBaseline='middle';pg.direction='rtl';
+ const nm={galv:'جلفانومتر',amm:'أميتر',volt:'فولتميتر',ohm:'أوميتر'}[S.mode];pg.fillText(nm+(sc.max?'  ·  '+sc.max+' '+sc.unit:''),pw/2,ph/2+3);plateTex.t.needsUpdate=true});
+}
+function drawLCD(o){const E=S.mode==='galv'?S.Eg:S.mode==='amm'?S.Ea:S.Ev;
+ once('lcd',E.toFixed(2)+'|'+fA(o.src),()=>{const g=lcdTex.g;g.fillStyle='#070908';g.fillRect(0,0,1024,300);g.font='400 170px "Share Tech Mono", monospace';g.textBaseline='middle';g.direction='ltr';
+  g.textAlign='right';g.fillStyle='rgba(255,90,54,.12)';g.fillText('88.88',470,150);g.fillStyle='#ff5a36';g.fillText(E.toFixed(2),470,150);g.font='400 56px "Share Tech Mono"';g.textAlign='left';g.fillText('V',480,190);
+  const a=fA(o.src).split(' ');g.font='400 110px "Share Tech Mono"';g.textAlign='right';g.fillStyle='#ffc23d';g.fillText(a[0],890,150);g.font='400 50px "Share Tech Mono"';g.textAlign='left';g.fillText(a[1],900,182);lcdTex.t.needsUpdate=true});
+ const Emax=S.mode==='galv'?3:S.mode==='amm'?24:60;comps.psu.knob.rotation.y=-(E/Emax)*4.7}
+function drawCell(){once('cell',S.Vb,()=>{const {g}=comps.cell.lab;const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#2a2d33');gr.addColorStop(1,'#0f1013');g.fillStyle=gr;g.fillRect(0,0,1024,256);g.fillStyle='#e5383b';g.fillRect(0,0,1024,60);g.fillStyle='#fff';g.font='700 96px "IBM Plex Sans Arabic"';g.textAlign='center';g.textBaseline='middle';g.direction='ltr';g.fillText(sig(S.Vb)+' V',512,160);comps.cell.lab.t.needsUpdate=true})}
+function buildShunt(){once('shunt',String(S.Rs),()=>{const s=shunt.strips;while(s.children.length){const c=s.children.pop();c.geometry.dispose()}
+ const n=Math.max(1,Math.min(7,Math.round(1+(Math.log10(5)-Math.log10(S.Rs))*1.4)));
+ for(let i=0;i<n;i++)add(s,RB(1.72,.022,.045,.008),M.mang,0,3.27,.1+(i-(n-1)/2)*.07)})}
+
+/* ================= wiring per mode ================= */
+function wireCurve(A,B){const a=A.p.clone().addScaledVector(A.n,.2),b=B.p.clone().addScaledVector(B.n,.2),a1=a.clone().addScaledVector(A.n,.35),b1=b.clone().addScaledVector(B.n,.35),d=a.distanceTo(b),lo=Math.max(.06,Math.min(a1.y,b1.y)-d*.22);
+ const m1=a1.clone().lerp(b1,.3),m2=a1.clone().lerp(b1,.7);m1.y=Math.max(.06,lo+(a1.y-lo)*.25);m2.y=Math.max(.06,lo+(b1.y-lo)*.25);return new THREE.CatmullRomCurve3([a,a1,m1,m2,b1,b],false,'centripetal')}
+const plugGeo=ok?lathe([[0,0],[.05,0],[.056,.02],[.056,.15],[.045,.18],[.032,.2]],28):null;
+function clearWires(){wires.forEach(w=>{if(w.mesh){scene.remove(w.mesh);w.mesh.geometry.dispose()}w.plugs.forEach(p=>scene.remove(p))});wires.length=0}
+function wire(A,B,mat,cur){const c=wireCurve(A,B),mesh=add(scene,new THREE.TubeGeometry(c,120,.03,10),mat);const plugs=[A,B].map(T=>{const m=add(scene,plugGeo,mat);m.position.copy(T.p);m.quaternion.setFromUnitVectors(V(0,1,0),T.n);return m});wires.push({curve:c,len:c.getLength(),mesh,plugs,cur,t:Math.random()})}
+const SHOW={galv:['psu','rheo'],amm:['psu','rheo'],volt:['psu','r1','r2','mult'],ohm:['cell','rheo','rx']};
+let modeChangedAt=-1e9;
+function layout(o){
+ const m=S.mode,P=comps;
+ Object.entries(P).forEach(([k,c])=>{const on=SHOW[m].includes(k);if(on&&!c.on){c.sc=0;c.on=true}if(!on){c.on=false;c.g.visible=false}});
+ shunt.visible=m==='amm';P.rx.body.visible=!S.short;P.rx.link.visible=S.short;
+ if(RH[m]){const r=RH[m],fr=(S[r.k]-r.min)/(r.max()-r.min);P.rheo.sl.position.x=-1.12+2.24*Math.min(1,Math.max(0,fr))}
+ clearWires();
+ const Tp=term(Gp),Tn=term(Gn);Tp.n=V(.25,1,-.9).normalize();Tn.n=V(-.25,1,-.9).normalize();
+ if(m==='galv'||m==='amm'){wire(term(P.psu.t.p),term(P.rheo.t.a),M.wR,o.src);wire(term(P.rheo.t.s),Tp,M.wR,o.src);wire(Tn,term(P.psu.t.n),M.wK,o.src)}
+ if(m==='volt'){wire(term(P.psu.t.p),term(P.r1.t.a),M.wR,o.It);wire(term(P.r1.t.b),term(P.r2.t.a),M.wR,o.It);wire(term(P.r2.t.b),term(P.psu.t.n),M.wK,o.It);
+  wire(term(P.r2.t.a),term(P.mult.t.a),M.wB,o.Igc);wire(term(P.mult.t.b),Tp,M.wB,o.Igc);wire(Tn,term(P.r2.t.b),M.wK,o.Igc);bands(P.r1,S.R1);bands(P.r2,S.R2);bands(P.mult,S.Rm)}
+ if(m==='ohm'){wire(term(P.cell.t.p),term(P.rheo.t.a),M.wR,o.I);wire(term(P.rheo.t.s),Tp,M.wR,o.I);wire(Tn,term(P.rx.t.a),M.wK,o.I);wire(term(P.rx.t.b),term(P.cell.t.n),M.wK,o.I);if(!S.short)bands(P.rx,S.Rx)}
+ if(m==='amm')wires.push({curve:new THREE.LineCurve3(V(1.0,3.33,.1),V(-1.0,3.33,.1)),len:2,mesh:null,plugs:[],cur:o.Is,t:0,local:true});
+}
+
+/* ================= HUD, panel ================= */
+let lastO=null;
+function drawHUD(o){
+ let m,v;
+ if(S.mode==='galv'){m='قراءة الجلفانومتر';v=fA(o.I)}
+ if(S.mode==='amm'){m='قراءة الأميتر';v=fA(o.I)}
+ if(S.mode==='volt'){m='قراءة الفولتميتر';v=fV(o.V)}
+ if(S.mode==='ohm'){m='قراءة الأوميتر';v=o.f>1?'—':fR(o.read)}
+ $('hM').textContent=m;$('hV').textContent=v;
+ const p=Math.max(0,Math.min(1,o.f)),b=$('hB');b.style.width=(p*100)+'%';b.style.background=o.f>1?'#e5383b':o.f>.85?'#ffb547':'#3ddc97';
+ $('warn').style.display=o.f>1.001?'block':'none';
+}
+function drawPanel(o){
+ let rows=[],note='';
+ if(S.mode==='galv')rows=[['زاوية الانحراف',sig(Math.min(o.f,1.03)*80)+'°'],['الحساسية θ/I',sig(80/(S.Ig*1000))+' °/µA'],['المقاومة الكلية',fR(S.Rg+S.Rh)],['التيار',fA(o.I)]];
+ if(S.mode==='amm')rows=[['أقصى تيار يقيسه',fA(o.Imax)],['تيار الملف Ig',fA(o.Igc)],['تيار المجزئ Is',fA(o.Is)],['مقاومة الأميتر',fR(o.RA)],['التيار لو مفيش أميتر',fA(o.Ii)]];
+ if(S.mode==='volt'){rows=[['أقصى جهد يقيسه',fV(o.Vmax)],['مقاومة الفولتميتر',fR(o.Rvm)],['الجهد الحقيقي على R2',fV(o.Vt)],['القراءة',fV(o.V)],['تيار الملف Ig',fA(o.Igc)]];const e=(o.Vt-o.V)/o.Vt;if(e>.02&&o.f<=1)note=`الفولتميتر سحب تيار فقرا أقل من الحقيقي بـ ${sig(e*100,2)}%. كبّر Rm عشان القراءة تبقى أدق.`}
+ if(S.mode==='ohm'){rows=[['المقاومة الداخلية الصح Vb/Ig',fR(o.R0)],['الحالية Rg + Rv',fR(o.Rint)],['التيار',fA(o.I)],['Rx الحقيقية',S.short?'0 Ω':fR(S.Rx)]];
+  if(Math.abs(o.Rint-o.R0)/o.R0>.01&&o.f<=1)note=`الجهاز مش متصفّر: وصّل الطرفين ببعض واضبط Rv لحد ما المؤشر يقف عند الصفر. Rv المطلوبة = ${fR(o.R0-S.Rg)}`;if(o.R0<S.Rg)note='البطارية صغيرة على الجلفانومتر ده: Vb/Ig أقل من Rg فمستحيل تصفّره.'}
+ $('rows').innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');
+ const nh=note?`<div class="note">${note}</div>`:'';$('notes').innerHTML=nh;const cn=$('ctlNote');if(cn)cn.innerHTML=nh;
+ const Ig=S.Ig/1000,g=S.Rg;let h='';
+ if(S.mode==='galv')h=[`I = E/(Rg + R) = ${sig(S.Eg)}/(${sig(g)} + ${sig(S.Rh)}) = <b>${fA(o.I)}</b>`,`θ ∝ I → θ = 80° × I/Ig = <b>${sig(Math.min(o.f,1.03)*80)}°</b>`,`Sensitivity = θ/I = <b>${sig(80/(S.Ig*1000))} °/µA</b>`];
+ if(S.mode==='amm')h=[`Rs = Ig·Rg / (I − Ig)`,`Imax = Ig(1 + Rg/Rs) = <b>${fA(o.Imax)}</b>`,`RA = Rg·Rs/(Rg + Rs) = <b>${fR(o.RA)}</b>`,`I = E/(R + RA) = <b>${fA(o.I)}</b>`];
+ if(S.mode==='volt')h=[`Rm = (V − Ig·Rg) / Ig`,`Vmax = Ig(Rg + Rm) = <b>${fV(o.Vmax)}</b>`,`RV = Rg + Rm = <b>${fR(o.Rvm)}</b>`,`V(R2) = E·R∥/(R1 + R∥) = <b>${fV(o.V)}</b>`];
+ if(S.mode==='ohm')h=[`R_int = Vb/Ig = ${sig(S.Vb)}/${sig(Ig*1e3)}mA = <b>${fR(o.R0)}</b>`,`I = Vb/(R_int + Rx) = <b>${fA(o.I)}</b>`,`Rx = R_int(Ig/I − 1)`,`half scale ⇒ Rx = R_int`];
+ $('eqs').innerHTML=h.map(x=>`<div class="eq">${x}</div>`).join('');
+}
+const toS=(c,v)=>c.log?Math.round(1000*Math.log(v/c.min)/Math.log(c.max/c.min)):v;
+const fromS=(c,s)=>c.log?Number((c.min*Math.pow(c.max/c.min,s/1000)).toPrecision(3)):Number(Number(s).toPrecision(4));
+function specList(){if(S.mode==='ohm')SPEC.ohm[1].max=ohmMax();return [...SPEC.common,...SPEC[S.mode]]}
+function buildCtl(){
+ const list=specList();
+ let h=`<div class="grp"><h3>الجلفانومتر</h3>${list.slice(0,2).map(fld).join('')}</div><div class="grp"><h3>الدائرة</h3>${list.slice(2).map(fld).join('')}`;
+ if(S.mode==='ohm')h+=`<label class="chk"><input type="checkbox" id="short" ${S.short?'checked':''}> وصّل الطرفين ببعض (Rx = 0) عشان تصفّر</label>`;
+ h+='</div>';
+ if(S.mode==='amm'||S.mode==='volt')h+=`<div class="grp"><h3>${S.mode==='amm'?'صمّم أميتر':'صمّم فولتميتر'}</h3><div class="f"><label for="tgt">${S.mode==='amm'?'عاوزه يقيس لحد':'عاوزه يقيس لحد'} <small>${S.mode==='amm'?'A':'V'}</small></label><div class="in"><input type="number" id="tgt" value="${S.mode==='amm'?1:10}" step="any" style="font:400 16px 'Share Tech Mono';padding:6px 8px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#171a20;color:#f3f4f6;direction:ltr"><button class="btn" id="calc">احسب ${S.mode==='amm'?'Rs':'Rm'}</button></div></div></div>`;
+ h+=`<div id="ctlNote"></div><button class="btn" id="reset">رجّع القيم الأصلية</button>`;
+ $('ctl').innerHTML=h;
+ list.forEach(c=>{const s=$('s_'+c.k),n=$('n_'+c.k);
+  s.addEventListener('input',()=>{S[c.k]=fromS(c,+s.value);n.value=S[c.k];update(c.k)});
+  n.addEventListener('input',()=>{const v=parseFloat(n.value);if(!(v>=0))return;S[c.k]=c.log?Math.max(v,1e-6):v;s.value=toS(c,Math.min(Math.max(S[c.k],c.min),c.max));update(c.k)})});
+ const sh=$('short');if(sh)sh.addEventListener('change',()=>{S.short=sh.checked;update()});
+ const cb=$('calc');if(cb)cb.addEventListener('click',()=>{const t=parseFloat($('tgt').value),Ig=S.Ig/1000;
+  if(S.mode==='amm'&&t>Ig)S.Rs=Number((Ig*S.Rg/(t-Ig)).toPrecision(4));if(S.mode==='volt'&&t>Ig*S.Rg)S.Rm=Number(((t-Ig*S.Rg)/Ig).toPrecision(4));buildCtl();update()});
+ $('reset').addEventListener('click',()=>{Object.assign(S,DEF,{mode:S.mode});buildCtl();update()});
+}
+function fld(c){return `<div class="f"><label for="n_${c.k}"><span>${c.l}</span><small>${c.u}</small></label><div class="in"><input type="range" id="s_${c.k}" min="${c.log?0:c.min}" max="${c.log?1000:c.max}" step="${c.log?1:(c.max-c.min)/500}" value="${toS(c,S[c.k])}" aria-label="${c.l}"><input type="number" id="n_${c.k}" value="${S[c.k]}" step="any" min="0"></div></div>`}
+function syncInputs(){specList().forEach(c=>{const s=$('s_'+c.k),n=$('n_'+c.k);if(s&&document.activeElement!==n){n.value=S[c.k];s.value=toS(c,Math.min(Math.max(S[c.k],c.min),c.max))}})}
+document.querySelectorAll('.ptabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.ptabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))}));
+
+/* ================= overlay: chips, hotspots, card ================= */
+let showParts=false,showField=false,glassOpen=false,exploded=false,ex=0,curF=0,target=0,openHS=null;
+const tagsEl=$('tags');
+function chip(cls,anchor,show,val){const el=document.createElement('div');el.className='chip '+cls;el.innerHTML='<i></i><span></span>';tagsEl.appendChild(el);const c={el,sp:el.lastChild,anchor,show,val,text:null};chips.push(c);return c}
+const HOT=[
+ {k:'mag',t:'المغناطيس الدائم',b:'مغناطيس على شكل حدوة حصان قطباه مقعّران، ومعاه الأسطوانة بيخلّوا خطوط المجال نصف قطرية فيفضل مستوى الملف موازي للمجال طول الوقت.',x:'النتيجة: عزم الازدواج أقصى قيمة دايمًا، والتدريج منتظم.',a:[-.97,1.62,-.02]},
+ {k:'core',t:'أسطوانة الحديد المطاوع',b:'ثابتة بين القطبين وبتركّز خطوط الفيض المغناطيسي في الفجوة اللي بيتحرك فيها الملف.',x:'بتخلّي المجال منتظم ونصف قطري.',a:[.0,.82,.04]},
+ {k:'coil',t:'الملف المستطيل المتحرك',b:'لفّات من سلك نحاس معزول ملفوفة على إطار خفيف من الألومنيوم، وبيلف حوالين محور لما يعدّي فيه تيار.',x:'τ = B I A N · والإطار الألومنيوم بيوقّف الملف بسرعة بسبب التيارات الدوامية.',a:[.43,.13,.06],r:1},
+ {k:'spring',t:'الملفان الزنبركيان',b:'ملفين حلزونيين قدّام وورا الملف. بيولّدوا عزم مضاد بيتناسب مع زاوية الانحراف، وبيرجّعوا المؤشر للصفر.',x:'بيستخدموا كمان كمدخل ومخرج للتيار للملف.',a:[.2,1.0,.14],s:1},
+ {k:'ptr',t:'المؤشر',b:'ذراع خفيف متثبّت في محور الملف، وزاوية انحرافه بتتناسب طرديًا مع شدة التيار.',x:'θ ∝ I، وعشان كده تدريج الأميتر والفولتميتر منتظم.',a:[0,1.2,.21],r:1},
+ {k:'mir',t:'المرآة تحت التدريج',b:'شريط مرآة على طول قوس التدريج. القراءة الصح لما المؤشر يغطي صورته في المرآة.',x:'بتمنع خطأ اختلاف المنظر.',a:[-.5,2.48,.17],d:1},
+ {k:'jew',t:'جواهر الارتكاز',b:'المحور بيرتكز على حجرين صلبين جدًا عشان الاحتكاك يبقى أقل ما يمكن ويتحرك الملف بسهولة.',x:'',a:[0,1.12,.34],br:1},
+ {k:'zero',t:'مسمار ضبط الصفر',b:'بيلف طرف الزنبرك الخارجي سنة صغيرة عشان المؤشر يقف بالظبط على الصفر قبل القياس.',x:'',a:[1.25,.15,.8],f:1},
+ {k:'shunt',t:'المجزئ',b:'مقاومة صغيرة جدًا متوصلة على التوازي مع الملف، بتعدّي معظم التيار وتحمي الملف.',x:'Rs = Ig·Rg / (I − Ig)',a:[0,3.4,.1],only:'amm'}
+];
+const hsEls=[];
+if(ok)HOT.forEach((h,i)=>{const b=document.createElement('button');b.className='hs';b.textContent=i+1;b.setAttribute('aria-expanded','false');b.setAttribute('aria-label',h.t);b.addEventListener('click',e=>{e.stopPropagation();openHot(openHS===i?null:i)});tagsEl.appendChild(b);hsEls.push(b)});
+function hotPos(h){const v=V(...h.a);if(h.r)return rotor.localToWorld(V(h.a[0],h.a[1]-1.05,h.a[2]));const g=h.s?parts.springG:h.br?parts.bridgeG:h.d?parts.dialG:h.f?parts.frameG:parts.magG;const off=g.position.clone().sub(g.userData.base||V(0,0,0));return G.localToWorld(v.add(off))}
+function openHot(i){openHS=i;hsEls.forEach((b,j)=>b.setAttribute('aria-expanded',j===i));const c=$('card');if(i===null){c.classList.remove('on');$('lines').innerHTML='';return}const h=HOT[i];$('cT').textContent=h.t;$('cB').textContent=h.b;$('cX').textContent=h.x;$('cX').style.display=h.x?'block':'none';c.classList.add('on')}
+stage.addEventListener('click',e=>{if(e.target===renderer?.domElement&&!dragMoved)openHot(null)});
+if(ok){
+ const c=comps,VT=(o,y)=>()=>o.g.localToWorld(V(0,y,0));
+ chip('',VT(c.psu,1.55),()=>S.mode!=='ohm',()=>'مصدر الجهد E = '+fV(S.mode==='galv'?S.Eg:S.mode==='amm'?S.Ea:S.Ev));
+ chip('',VT(c.cell,.9),()=>S.mode==='ohm',()=>'بطارية Vb = '+fV(S.Vb));
+ chip('',VT(c.rheo,2.0),()=>S.mode!=='volt',()=>({galv:'ريوستات R = '+fR(S.Rh),amm:'ريوستات (الحمل) R = '+fR(S.RL),ohm:'مقاومة متغيرة Rv = '+fR(S.Rv)})[S.mode]||'');
+ chip('',VT(c.r1,.95),()=>S.mode==='volt',()=>'R1 = '+fR(S.R1));
+ chip('',VT(c.r2,.95),()=>S.mode==='volt',()=>'R2 = '+fR(S.R2));
+ chip('',VT(c.mult,.95),()=>S.mode==='volt',()=>'مضاعف الجهد Rm = '+fR(S.Rm));
+ chip('',VT(c.rx,.95),()=>S.mode==='ohm',()=>S.short?'الطرفين متوصلين (Rx = 0)':'Rx = '+fR(S.Rx));
+ chip('',()=>G.localToWorld(V(0,3.75,.1)),()=>S.mode==='amm'&&!showParts&&ex<.05,()=>'مجزئ Rs = '+fR(S.Rs));
+ chip('f',()=>G.localToWorld(V(-.75,1.32,.1)),()=>showField,()=>'B');
+ chip('o',()=>rotor.localToWorld(V(-.36,.62,.12)),()=>showField&&curF>.01,()=>'F');
+ chip('o',()=>rotor.localToWorld(V(.36,-.62,.12)),()=>showField&&curF>.01,()=>'F');
+ chip('',()=>rotor.localToWorld(V(-.5,0,.08)),()=>showField&&curF>.01,()=>'I ⊙ طالع');
+ chip('',()=>rotor.localToWorld(V(.5,0,.08)),()=>showField&&curF>.01,()=>'I ⊗ داخل');
+}
+
+/* ================= update ================= */
+function update(k){
+ if((k==='Ig'||k==='Vb')&&S.mode==='ohm'){const ae=document.activeElement&&document.activeElement.id;buildCtl();const e=ae&&$(ae);if(e)e.focus()}
+ const o=solve();lastO=o;target=o.f;curF=o.f;
+ if(ok){drawDial(o);drawLCD(o);drawCell();if(S.mode==='amm')buildShunt();layout(o)}
+ drawHUD(o);drawPanel(o);
+}
+function setMode(m){const ch=S.mode!==m;S.mode=m;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));if(ch)modeChangedAt=performance.now();buildCtl();update();if(openHS!==null&&HOT[openHS].only&&HOT[openHS].only!==m)openHot(null)}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
+
+/* ================= views & toggles ================= */
+const VIEWS={all:{p:[2.2,4.6,9.4],t:[.3,1.1,1.3]},front:{p:[0,1.95,5.4],t:[0,1.72,.3]},inside:{p:[1.1,1.42,2.15],t:[0,1.12,-.1]},explode:{p:[5.6,3.4,5.4],t:[.2,1.6,1.3]}};
+let tw=null;
+function view(n,dur=1.1){if(!ok)return;const v=VIEWS[n];tw={t:0,d:dur,p0:camera.position.clone(),q0:controls.target.clone(),p1:V(...v.p),q1:V(...v.t)};document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===n))}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.v)));
+function tog(id,fn){const b=$(id);b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)});return b}
+const bExp=tog('tExp',on=>{exploded=on;if(on){view('explode');if(!showParts)bParts.click()}});
+const bParts=tog('tParts',on=>{showParts=on;if(!on)openHot(null)});
+tog('tGlass',on=>glassOpen=on);
+tog('tField',on=>{showField=on;if(on){openHot(null);if(showParts)bParts.click()}$('legend').classList.toggle('on',on);if(ok){fieldG.visible=on;forceG.visible=on}if(on&&ok){if(exploded)bExp.click();view('inside')}});
+
+/* ================= dragging the rheostat ================= */
+let dragMoved=false;
+if(ok){
+ const ray=new THREE.Raycaster(),nd=new THREE.Vector2(),plane=new THREE.Plane(V(0,1,0),-1.0),hit=V(0,0,0);let drag=false,downAt=null;
+ const setNd=e=>{const r=renderer.domElement.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(nd,camera)};
+ const over=()=>RH[S.mode]&&comps.rheo.g.visible&&ray.intersectObject(comps.rheo.g,true).length>0;
+ const moveTo=()=>{if(ray.ray.intersectPlane(plane,hit)){const l=comps.rheo.g.worldToLocal(hit.clone()),fr=Math.min(1,Math.max(0,(l.x+1.12)/2.24)),r=RH[S.mode];S[r.k]=Number((r.min+fr*(r.max()-r.min)).toPrecision(3));syncInputs();update()}};
+ renderer.domElement.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];dragMoved=false;setNd(e);if(over()){drag=true;controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);e.preventDefault();e.stopImmediatePropagation();moveTo()}},true);
+ renderer.domElement.addEventListener('pointermove',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)dragMoved=true;setNd(e);if(drag)moveTo();else renderer.domElement.style.cursor=over()?'grab':''});
+ const end=()=>{drag=false;controls.enabled=true;downAt=null};renderer.domElement.addEventListener('pointerup',end);renderer.domElement.addEventListener('pointercancel',end);
+ controls.addEventListener('start',()=>{tw=null;document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed','false'))});
+}
+
+/* ================= animation loop ================= */
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EXOFF={glassG:[0,.5,2.7],bridgeG:[0,.15,2.15],springG:[0,.1,1.7],rotor:[0,.05,1.2],dialG:[0,.35,.62],frameG:[0,0,0],magG:[0,0,0]};
+let pos=0,vel=0,last=performance.now(),springA=99,glassY=0,hist=[],lastHist=0,started=performance.now();const tmp=V(0,0,0),sp=$('spark'),spg=sp.getContext('2d');
+function resize(){if(!ok)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?54:w/h<1.3?44:36;camera.updateProjectionMatrix();if(composer){composer.setSize(w,h);bloom.setSize(w/2,h/2)}}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+function drawSpark(){const W=sp.width,H=sp.height;spg.clearRect(0,0,W,H);spg.strokeStyle='rgba(255,255,255,.12)';spg.lineWidth=1;spg.beginPath();spg.moveTo(0,H*.1);spg.lineTo(W,H*.1);spg.stroke();
+ if(hist.length<2)return;spg.beginPath();hist.forEach((f,i)=>{const x=i/(120-1)*W,y=H-4-Math.max(0,Math.min(1.08,f))*(H*.9-4);i?spg.lineTo(x,y):spg.moveTo(x,y)});const gr=spg.createLinearGradient(0,0,W,0);gr.addColorStop(0,'rgba(255,154,60,.2)');gr.addColorStop(1,'#ff9a3c');spg.strokeStyle=gr;spg.lineWidth=3;spg.stroke()}
+let fc=0,ft=0,tuned=false;
+function loop(now){
+ const dt=Math.min(.033,(now-last)/1000);if(!tuned&&document.visibilityState==='visible'){fc++;ft+=now-last;if(fc===120){tuned=true;if(ft/fc>26&&renderer.getPixelRatio()>1){renderer.setPixelRatio(1);resize()}}}last=now;
+ const tg=Math.min(Math.max(target,-.1),1.4);
+ if(reduce){pos=Math.min(Math.max(tg,-.03),1.03);vel=0}else{vel+=(85*(tg-pos)-10*vel)*dt;pos+=vel*dt;if(pos>1.03){pos=1.03;vel=-Math.abs(vel)*.35}if(pos<-.03){pos=-.03;vel=Math.abs(vel)*.35}}
+ let p=pos;if(target>1.03&&!reduce)p+=Math.sin(now/28)*.004;
+ const a=-(-40+80*p)*Math.PI/180;rotor.rotation.z=a;
+ if(Math.abs(a-springA)>.004){springA=a;spring.geometry.dispose();spring.geometry=springGeo(a)}
+ const over=target>1.001;M.copper.emissive.setRGB(over?.7+.3*Math.sin(now/110):Math.min(.22,Math.max(0,curF)*.16),over?.06:Math.min(.08,Math.max(0,curF)*.06),0);
+ /* explode */
+ ex+=((exploded?1:0)-ex)*Math.min(1,dt*(reduce?60:3.2));const e=ease(Math.min(1,Math.max(0,ex)));
+ Object.entries(parts).forEach(([k,g])=>{const o=EXOFF[k]||[0,0,0];g.position.set(g.userData.base.x+o[0]*e,g.userData.base.y+o[1]*e,g.userData.base.z+o[2]*e)});
+ glassY+=((glassOpen&&!exploded?1:0)-glassY)*Math.min(1,dt*5);glassG.position.y+=glassY*3.2;glassG.position.z+=glassY*.8;
+ /* field flow + force arrows */
+ if(fieldG.visible&&!reduce)M.field.map.offset.x-=dt*.9;M.field.map.repeat.x=5;
+ forceG.children.forEach(ar=>{const u=ar.userData,L=Math.max(.001,(.18+.5*Math.min(1.2,Math.max(0,curF)))*(1+.08*Math.sin(now/180)));ar.visible=curF>.01;u.sh.scale.y=L;u.sh.position.y=u.dir*L/2;u.hd.position.y=u.dir*(L+.05);u.hd.rotation.z=u.dir>0?0:Math.PI});
+ /* components pop in after a mode change */
+ const since=(now-modeChangedAt)/1000;let i=0;
+ Object.values(comps).forEach(c=>{if(!c.on)return;c.g.visible=true;const t=reduce?1:Math.min(1,Math.max(0,(since-i*.08)/.5));c.g.scale.setScalar(Math.max(.001,back(t)));i++});
+ const wiresOn=reduce||since>.55+i*.08;
+ wires.forEach(w=>{if(w.mesh)w.mesh.visible=wiresOn;w.plugs.forEach(p=>p.visible=wiresOn)});
+ let k=0;if(wiresOn&&ex<.05)for(const w of wires){const I=Math.abs(w.cur||0);if(I<1e-7)continue;const s=Math.min(2.6,Math.max(.25,.3+.5*Math.log10(I/1e-5)));if(!reduce)w.t=(w.t+dt*s/w.len)%1;const n=Math.max(3,Math.round(w.len/.26));
+  for(let j=0;j<n&&k<particles.length;j++){const m=particles[k++];w.curve.getPointAt((w.t+j/n)%1,tmp);if(w.local)G.localToWorld(tmp);m.position.copy(tmp);m.visible=true}}
+ for(;k<particles.length;k++)particles[k].visible=false;
+ /* camera */
+ if(tw){tw.t=Math.min(1,tw.t+dt/tw.d);const q=ease(tw.t);camera.position.lerpVectors(tw.p0,tw.p1,q);controls.target.lerpVectors(tw.q0,tw.q1,q);if(tw.t>=1)tw=null}
+ controls.update();
+ if(composer)composer.render();else renderer.render(scene,camera);
+ /* overlays */
+ const W=stage.clientWidth,H=stage.clientHeight,pj=v=>{v.project(camera);return [(v.x+1)/2*W,(1-v.y)/2*H,v.z]};
+ for(const c of chips){if(!c.show()){c.el.style.display='none';continue}const[x,y,z]=pj(c.anchor());if(z>1){c.el.style.display='none';continue}const s=c.val();if(s!==c.text){c.text=s;c.sp.textContent=s}c.el.style.display='flex';c.el.style.transform=`translate(${x}px,${y}px) translate(-50%,-120%)`}
+ const hsOn=showParts||ex>.5;
+ HOT.forEach((h,j)=>{const b=hsEls[j];const vis=hsOn&&(!h.only||h.only===S.mode);if(!vis){b.style.display='none';if(openHS===j)openHot(null);return}const[x,y,z]=pj(hotPos(h));if(z>1){b.style.display='none';return}b.style.display='block';b.style.transform=`translate(${x}px,${y}px)`;h._x=x;h._y=y});
+ if(openHS!==null){const h=HOT[openHS],c=$('card'),cw=c.offsetWidth,ch=c.offsetHeight;let cx=h._x+40,cy=h._y-ch/2;if(cx+cw>W-12)cx=h._x-40-cw;cx=Math.max(12,Math.min(W-cw-12,cx));cy=Math.max(12,Math.min(H-ch-80,cy));c.style.transform=`translate(${cx}px,${cy}px)`;
+  const ex2=cx>h._x?cx:cx+cw,ey=Math.max(cy+16,Math.min(cy+ch-16,h._y));$('lines').innerHTML=`<path d="M${h._x} ${h._y}L${(h._x+ex2)/2} ${ey}L${ex2} ${ey}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/><circle cx="${h._x}" cy="${h._y}" r="3" fill="#fff"/>`}
+ if(now-lastHist>60){lastHist=now;hist.push(p);if(hist.length>120)hist.shift();drawSpark()}
+ requestAnimationFrame(loop);
+}
+
+/* ================= problems ================= */
+const PR=[
+ {m:'amm',tag:'أميتر · حساب المجزئ',q:'جلفانومتر مقاومة ملفه 50 Ω وأقصى تيار يتحمله 5 mA. احسب مقاومة المجزئ اللازمة لتحويله إلى أميتر يقيس حتى 1 A.',set:{Rg:50,Ig:5},u:'Ω',a:.25/.995,st:['Rs = Ig·Rg / (I − Ig)','Rs = (0.005 × 50) / (1 − 0.005)','Rs = 0.25 / 0.995 ≈ 0.251 Ω'],after:a=>{S.Rs=a;S.RL=10;S.Ea=Number((10+50*a/(50+a)).toPrecision(4))}},
+ {m:'amm',tag:'أميتر · أقصى تيار',q:'جلفانومتر مقاومته 20 Ω وأقصى تيار له 10 mA، ووُصّل على التوازي معه مجزئ 0.2 Ω. ما أقصى تيار يقيسه الأميتر؟',set:{Rg:20,Ig:10,Rs:.2},u:'A',a:1.01,st:['I = Ig (1 + Rg/Rs)','I = 0.01 × (1 + 20/0.2)','I = 0.01 × 101 = 1.01 A'],after:()=>{S.RL=10;S.Ea=Number((1.01*(10+4/20.2)).toPrecision(4))}},
+ {m:'volt',tag:'فولتميتر · حساب مضاعف الجهد',q:'جلفانومتر مقاومته 50 Ω وأقصى تيار له 5 mA. احسب مقاومة مضاعف الجهد اللازمة لتحويله إلى فولتميتر يقيس حتى 10 V.',set:{Rg:50,Ig:5},u:'Ω',a:1950,st:['Rm = (V − Ig·Rg) / Ig','Rm = (10 − 0.005 × 50) / 0.005','Rm = 9.75 / 0.005 = 1950 Ω'],after:a=>{S.Rm=a;S.R1=100;S.R2=1e5;const Rv=50+a,Rp=1e5*Rv/(1e5+Rv);S.Ev=Number((10*(100+Rp)/Rp).toPrecision(4))}},
+ {m:'volt',tag:'فولتميتر · أقصى جهد',q:'جلفانومتر مقاومته 100 Ω وأقصى تيار له 2 mA، ووُصّل معه على التوالي مقاومة 4900 Ω. ما أقصى فرق جهد يقيسه الفولتميتر؟',set:{Rg:100,Ig:2,Rm:4900},u:'V',a:10,st:['V = Ig (Rg + Rm)','V = 0.002 × (100 + 4900)','V = 10 V'],after:()=>{S.R1=100;S.R2=1e5;const Rp=1e5*5000/105000;S.Ev=Number((10*(100+Rp)/Rp).toPrecision(4))}},
+ {m:'ohm',tag:'أوميتر · ضبط الصفر',q:'أوميتر فيه بطارية 1.5 V وجلفانومتر مقاومته 50 Ω وأقصى تيار له 1 mA. احسب قيمة المقاومة المتغيرة اللازمة لضبط الصفر.',set:{Vb:1.5,Rg:50,Ig:1,Rv:500,short:true},u:'Ω',a:1450,st:['R_int = Vb / Ig = 1.5 / 0.001 = 1500 Ω','Rv = R_int − Rg','Rv = 1500 − 50 = 1450 Ω'],after:a=>{S.Rv=a;S.short=true}},
+ {m:'ohm',tag:'أوميتر · ربع التدريج',q:'في الأوميتر المضبوط السابق (مقاومته الداخلية 1500 Ω)، احسب المقاومة الخارجية اللي تخلي المؤشر ينحرف لربع التدريج.',set:{Vb:1.5,Rg:50,Ig:1,Rv:1450,short:false,Rx:100},u:'Ω',a:4500,st:['I = Ig/4 ⇒ R_int + Rx = 4 R_int','Rx = 3 R_int','Rx = 3 × 1500 = 4500 Ω'],after:a=>{S.Rx=a;S.short=false}},
+ {m:'galv',tag:'جلفانومتر · أقصى انحراف',q:'جلفانومتر مقاومته 100 Ω وأقصى تيار له 1 mA، متوصل مع مصدر 1.5 V وريوستات. احسب مقاومة الريوستات اللي تخلي المؤشر ينحرف لآخر التدريج.',set:{Rg:100,Ig:1,Eg:1.5,Rh:2000},u:'Ω',a:1400,st:['Ig = E / (Rg + R)','R = E/Ig − Rg = 1.5/0.001 − 100','R = 1500 − 100 = 1400 Ω'],after:a=>{S.Rh=a}}
+];
+$('probs').innerHTML=PR.map((p,i)=>`<div class="pc"><div class="t">${p.tag}</div><p>${p.q}</p><div><button class="btn" data-load="${i}">حمّل على الجهاز</button></div><div class="ans"><label for="a${i}" class="small">إجابتك (${p.u})</label><input id="a${i}" type="number" step="any"><button class="btn pri" data-chk="${i}">تحقق</button></div><div class="res" id="r${i}"></div><details><summary>الحل خطوة بخطوة</summary>${p.st.map(s=>`<div class="eq">${s}</div>`).join('')}</details></div>`).join('');
+document.addEventListener('click',e=>{
+ const l=e.target.closest('[data-load]');if(l){const p=PR[+l.dataset.load];Object.assign(S,DEF,p.set);setMode(p.m);view('front')}
+ const c=e.target.closest('[data-chk]');if(c){const i=+c.dataset.chk,p=PR[i],v=parseFloat($('a'+i).value),r=$('r'+i);
+  if(!isFinite(v)){r.className='res no';r.textContent='اكتب رقم الأول';return}
+  if(Math.abs(v-p.a)/p.a<=.02){r.className='res ok';r.textContent='إجابة صح! الجهاز اتظبط بإجابتك، بص على المؤشر.';Object.assign(S,DEF,p.set);p.after(v);setMode(p.m);view('front')}
+  else{r.className='res no';r.textContent='لسه مش مظبوطة، راجع القانون وجرب تاني.'}}
+});
+
+/* ================= start ================= */
+setMode('amm');modeChangedAt=performance.now()+700;
+if(ok){resize();requestAnimationFrame(t=>{last=t;loop(t)});
+ setTimeout(()=>{$('load').classList.add('off');view('all',reduce?.01:2.4)},350);
+ if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 40px "IBM Plex Sans Arabic"'),document.fonts.load('40px "Share Tech Mono"')]).then(()=>{keys={};update()}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
